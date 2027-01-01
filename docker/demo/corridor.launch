@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!-- Headless copy of mpc_planner_jackalsimulator/launch/ros1_jackalsimulator.launch: no rviz or rqt, the paper's corridor,
+     an own world file (the default decomp.world is not in jackal_simulator). The recorder is started by run_cell.sh. -->
+<launch>
+  <arg name="world"/>
+  <arg name="peds"/>
+  <arg name="n_paths"/>
+  <arg name="constant_velocity" default="true"/>
+  <arg name="prm_timeout" default="10"/>  <!-- ms of wall time: 10 / real-time factor -->
+
+  <rosparam command="load" file="$(find mpc_planner_jackalsimulator)/config/guidance_planner.yaml"/>
+  <param name="guidance_planner/homotopy/n_paths" value="$(arg n_paths)"/>
+  <param name="guidance_planner/sampling/timeout" value="$(arg prm_timeout)"/>
+  <node pkg="mpc_planner_jackalsimulator" type="jackalsimulator_planner" name="jackalsimulator_planner" required="true" output="screen">
+    <remap from="/input/state_pose" to="robot_state"/>
+    <remap from="/input/goal" to="/move_base_simple/goal"/>
+    <remap from="/input/reference_path" to="roadmap/reference"/>
+    <remap from="/input/obstacles" to="/pedestrian_simulator/trajectory_predictions"/>
+    <remap from="/output/command" to="/cmd_vel"/>
+    <remap from="/output/pose" to="/pedestrian_simulator/robot_state"/>
+    <remap from="/feedback/collisions" to="/pedestrian_simulator/collision_detected"/>
+  </node>
+
+  <include file="$(find pedestrian_simulator)/launch/ros1_simulation.launch">
+    <arg name="pedestrian_scenario" value="random_social/$(arg peds)_corridor.xml"/>
+  </include>
+  <param name="pedestrian_simulator/pedestrians/constant_velocity_predictions" value="$(arg constant_velocity)"/>
+  <node pkg="pedestrian_simulator" type="collision_checker_node" name="collision_checker_node" output="screen"/>
+
+  <param name="gazebo/pub_clock_frequency" value="200"/>  <!-- instead of 1000 Hz: every node pays for each clock message -->
+  <include file="$(find jackal_gazebo)/launch/jackal_world.launch">
+    <arg name="gui" value="false"/>
+    <arg name="world_name" value="$(arg world)"/>
+  </include>
+  <include file="$(find mobile_robot_state_publisher)/launch/mobile_robot_publisher.launch"/>
+  <include file="$(find roadmap)/launch/roadmap.launch">
+    <arg name="map_file_name" value="maps/straight.xml"/>
+  </include>
+</launch>
